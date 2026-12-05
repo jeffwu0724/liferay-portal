@@ -84,6 +84,18 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContribute(paginationDelta, String.valueOf(paginationDelta));
 	}
 
+	@FeatureFlags(
+		featureFlags = {
+			@FeatureFlag(enable = false, value = "LPD-64988"),
+			@FeatureFlag("LPD-98858")
+		}
+	)
+	@Test
+	public void testContributeFacetSampleSizeWithMultipleWidgets() {
+		_testContributeFacetSampleSizeWithMultipleWidgets(false, true);
+		_testContributeFacetSampleSizeWithMultipleWidgets(true, false);
+	}
+
 	@FeatureFlag("LPD-64988")
 	@Test
 	public void testContributeMaximumSearchDepth() {
@@ -382,6 +394,29 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			Integer.valueOf(expectedPaginationDelta), searchRequest.getSize());
 	}
 
+	private void _testContributeFacetSampleSizeWithMultipleWidgets(
+		boolean limitResultCountAccuracy1, boolean limitResultCountAccuracy2) {
+
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
+		_contribute(
+			limitResultCountAccuracy1, RandomTestUtil.randomInt(),
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder));
+		_contribute(
+			limitResultCountAccuracy2, RandomTestUtil.randomInt(),
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder));
+
+		SearchRequest searchRequest = searchRequestBuilder.build();
+
+		Assert.assertEquals(
+			Integer.valueOf(10000), searchRequest.getFacetSampleSize());
+		Assert.assertEquals(
+			Integer.valueOf(10000), searchRequest.getTrackTotalHitsLimit());
+	}
+
 	private void _testContributeMaximumSearchDepth(
 		int expectedFrom, int expectedSize, int maximumSearchDepth,
 		String paginationStartParameterValue) {
@@ -440,6 +475,8 @@ public class SearchResultsPortletSharedSearchContributorTest {
 				null, null, _createSearchRequestBuilder()));
 
 		Assert.assertEquals(
+			expectedTrackTotalHitsLimit, searchRequest.getFacetSampleSize());
+		Assert.assertEquals(
 			expectedTrackTotalHitsLimit,
 			searchRequest.getTrackTotalHitsLimit());
 	}
@@ -461,6 +498,8 @@ public class SearchResultsPortletSharedSearchContributorTest {
 
 		SearchRequest searchRequest = searchRequestBuilder.build();
 
+		Assert.assertEquals(
+			Integer.valueOf(100), searchRequest.getFacetSampleSize());
 		Assert.assertEquals(
 			Integer.valueOf(100), searchRequest.getTrackTotalHitsLimit());
 	}

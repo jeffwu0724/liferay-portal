@@ -27,8 +27,7 @@ import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.search.collapse.CollapseBuilderFactory;
-import com.liferay.portal.search.collapse.InnerHitBuilderFactory;
+import com.liferay.portal.search.collapse.Collapse;
 import com.liferay.portal.search.filter.ComplexQueryPartBuilderFactory;
 import com.liferay.portal.search.query.QueriesUtil;
 import com.liferay.portal.search.rescore.Rescore;
@@ -250,8 +249,7 @@ public class SearchRequestBuilderTest {
 		SearchRequestBuilder searchRequestBuilder =
 			_searchRequestBuilderFactory.builder(
 			).collapse(
-				_collapseBuilderFactory.builder(
-				).field(
+				new Collapse.Builder(
 					"localized_title_en_US_sortable.keyword_lowercase"
 				).build()
 			).companyId(
@@ -474,9 +472,6 @@ public class SearchRequestBuilderTest {
 	}
 
 	@Inject
-	private CollapseBuilderFactory _collapseBuilderFactory;
-
-	@Inject
 	private ComplexQueryPartBuilderFactory _complexQueryPartBuilderFactory;
 
 	@Inject
@@ -486,9 +481,6 @@ public class SearchRequestBuilderTest {
 
 	@DeleteAfterTestRun
 	private List<Group> _groups;
-
-	@Inject
-	private InnerHitBuilderFactory _innerHitBuilderFactory;
 
 	@Inject
 	private JournalArticleLocalService _journalArticleLocalService;

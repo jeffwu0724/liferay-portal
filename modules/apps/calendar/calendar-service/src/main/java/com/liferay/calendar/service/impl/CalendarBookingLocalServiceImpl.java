@@ -19,6 +19,7 @@ import com.liferay.calendar.exception.NoSuchCalendarException;
 import com.liferay.calendar.exporter.CalendarDataFormat;
 import com.liferay.calendar.exporter.CalendarDataHandler;
 import com.liferay.calendar.exporter.CalendarDataHandlerFactory;
+import com.liferay.calendar.internal.notification.EmailNotificationSenderUtil;
 import com.liferay.calendar.internal.notification.NotificationTemplateContextFactory;
 import com.liferay.calendar.internal.recurrence.RecurrenceSplit;
 import com.liferay.calendar.internal.recurrence.RecurrenceSplitterUtil;
@@ -27,7 +28,6 @@ import com.liferay.calendar.model.Calendar;
 import com.liferay.calendar.model.CalendarBooking;
 import com.liferay.calendar.model.CalendarResource;
 import com.liferay.calendar.notification.NotificationRecipient;
-import com.liferay.calendar.notification.NotificationSender;
 import com.liferay.calendar.notification.NotificationTemplateContext;
 import com.liferay.calendar.notification.NotificationTemplateType;
 import com.liferay.calendar.notification.NotificationType;
@@ -41,8 +41,6 @@ import com.liferay.calendar.util.RecurrenceUtil;
 import com.liferay.calendar.workflow.constants.CalendarBookingWorkflowConstants;
 import com.liferay.expando.kernel.model.ExpandoBridge;
 import com.liferay.message.boards.service.MBMessageLocalService;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
@@ -117,10 +115,7 @@ import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.osgi.framework.BundleContext;
-import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 
 /**
@@ -1643,20 +1638,6 @@ public class CalendarBookingLocalServiceImpl
 			userId, calendarBooking, status, serviceContext);
 	}
 
-	@Activate
-	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext, NotificationSender.class, "notification.type");
-	}
-
-	@Deactivate
-	@Override
-	protected void deactivate() {
-		super.deactivate();
-
-		_serviceTrackerMap.close();
-	}
-
 	@Reference
 	protected MBMessageLocalService mbMessageLocalService;
 
@@ -2165,9 +2146,6 @@ public class CalendarBookingLocalServiceImpl
 			ServiceContext serviceContext)
 		throws Exception {
 
-		NotificationSender notificationSender = _serviceTrackerMap.getService(
-			notificationType.toString());
-
 		if (notificationTemplateType == NotificationTemplateType.DECLINE) {
 			User recipientUser = senderUser;
 
@@ -2186,9 +2164,10 @@ public class CalendarBookingLocalServiceImpl
 					notificationType, notificationTemplateType, calendarBooking,
 					recipientUser, serviceContext);
 
-			notificationSender.sendNotification(
+			_sendNotification(
 				senderUser.getEmailAddress(), resourceName,
-				notificationRecipient, notificationTemplateContext);
+				notificationRecipient, notificationTemplateContext,
+				notificationType);
 		}
 		else {
 			List<NotificationRecipient> notificationRecipients =
@@ -2208,9 +2187,10 @@ public class CalendarBookingLocalServiceImpl
 						notificationType, notificationTemplateType,
 						calendarBooking, user, serviceContext);
 
-				notificationSender.sendNotification(
+				_sendNotification(
 					senderUser.getEmailAddress(), senderUser.getFullName(),
-					notificationRecipient, notificationTemplateContext);
+					notificationRecipient, notificationTemplateContext,
+					notificationType);
 			}
 		}
 	}
@@ -2254,17 +2234,15 @@ public class CalendarBookingLocalServiceImpl
 
 			User user = notificationRecipient.getUser();
 
-			NotificationSender notificationSender =
-				_serviceTrackerMap.getService(notificationType.toString());
-
 			NotificationTemplateContext notificationTemplateContext =
 				NotificationTemplateContextFactory.getInstance(
 					calendarBooking, NotificationTemplateType.REMINDER,
 					notificationType, null, null, user);
 
-			notificationSender.sendNotification(
+			_sendNotification(
 				user.getEmailAddress(), user.getFullName(),
-				notificationRecipient, notificationTemplateContext);
+				notificationRecipient, notificationTemplateContext,
+				notificationType);
 		}
 	}
 
@@ -2351,6 +2329,20 @@ public class CalendarBookingLocalServiceImpl
 			if (_log.isWarnEnabled()) {
 				_log.warn(exception);
 			}
+		}
+	}
+
+	private void _sendNotification(
+			String fromAddress, String fromName,
+			NotificationRecipient notificationRecipient,
+			NotificationTemplateContext notificationTemplateContext,
+			NotificationType notificationType)
+		throws Exception {
+
+		if (notificationType == NotificationType.EMAIL) {
+			EmailNotificationSenderUtil.sendNotification(
+				fromAddress, fromName, notificationRecipient,
+				notificationTemplateContext);
 		}
 	}
 
@@ -2755,8 +2747,6 @@ public class CalendarBookingLocalServiceImpl
 
 	@Reference
 	private ResourceLocalService _resourceLocalService;
-
-	private ServiceTrackerMap<String, NotificationSender> _serviceTrackerMap;
 
 	@Reference
 	private SocialActivityCounterLocalService

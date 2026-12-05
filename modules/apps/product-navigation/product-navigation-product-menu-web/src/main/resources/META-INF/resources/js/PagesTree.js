@@ -189,13 +189,13 @@ function EmptyLabel() {
 function TreeItem({
 	config,
 	expand,
-	isSiteTemplate,
+	isLayoutSetPrototype,
 	item,
 	load,
 	namespace,
 	selectedLayoutId,
 }) {
-	const warningMessage = isSiteTemplate
+	const warningMessage = isLayoutSetPrototype
 		? Liferay.Language.get(
 				'there-is-a-page-with-the-same-friendly-url-in-a-site-using-this-site-template'
 			)
@@ -425,7 +425,7 @@ function TreeItem({
 				item.paginated && (
 					<ClayButton
 						borderless
-						className="ml-3 text-light"
+						className="ml-3 text-secondary"
 						displayType="secondary"
 						onClick={() => load.loadMore(item.id, item)}
 					>
